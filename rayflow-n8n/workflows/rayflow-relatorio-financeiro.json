@@ -1,0 +1,128 @@
+{
+  "name": "RayFlow - Relatório Financeiro Automatizado",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8201a29a-ee8b-43ad-93a9-995164468d5a",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "SEU_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Despesas"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        176,
+        0
+      ],
+      "id": "5f1dd231-3795-4829-80a9-e2d9d661ff80",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\n\nconst hoje = $now.setZone(\"America/Sao_Paulo\");\n\nconst inicioSemana = hoje\n  .startOf(\"week\")\n  .minus({ weeks: 1 })\n  .toISODate();\n\nconst fimSemana = hoje\n  .startOf(\"week\")\n  .minus({ days: 1 })\n  .toISODate();\n\nconst despesas = $input.all()\n  .map(item => item.json)\n  .filter(despesa => {\n    const data = String(despesa.data).slice(0, 10);\n\n    return data >= inicioSemana &&\n           data <= fimSemana;\n  });\n\n\nlet total = 0;\nlet quantidade = 0;\n\nconst categorias = {};\nconst pagamentos = {};\n\nfor (const despesa of despesas) {\n\n  const valor = Number(\n    String(despesa.valor).replace(\",\", \".\")\n  );\n\n  if (!Number.isFinite(valor) || valor <= 0) {\n    continue;\n  }\n\n  const categoria = despesa.categoria || \"Outros\";\n  const pagamento = despesa.pagamento || \"Não informado\";\n\n  total += valor;\n  quantidade++;\n\n  categorias[categoria] =\n    (categorias[categoria] || 0) + valor;\n\n  pagamentos[pagamento] =\n    (pagamentos[pagamento] || 0) + valor;\n}\n\nconst media = quantidade > 0\n  ? total / quantidade\n  : 0;\n\nconst ranking = Object.entries(categorias)\n  .sort((a, b) => b[1] - a[1]);\n\nconst maiorCategoria = ranking.length > 0\n  ? ranking[0][0]\n  : \"Sem despesas\";\n\nconst moeda = valor =>\n  valor.toLocaleString(\"pt-BR\", {\n    style: \"currency\",\n    currency: \"BRL\"\n  });\n\nreturn [{\n  json: {\n    periodo_inicio: inicioSemana,\n    periodo_fim: fimSemana,\n    total_despesas: moeda(total),\n    quantidade_despesas: quantidade,\n    media_despesas: moeda(media),\n    maior_categoria: maiorCategoria,\n    gastos_por_categoria: Object.fromEntries(\n      ranking.map(([nome, valor]) => [\n        nome, moeda(valor)\n      ])\n    ),\n    gastos_por_pagamento: Object.fromEntries(\n      Object.entries(pagamentos).map(([nome, valor]) => [\n        nome, moeda(valor)\n      ])\n    )\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        0
+      ],
+      "id": "76450afa-b595-4da8-807c-d55a38bf0f8d",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "seu-email@example.com",
+        "subject": "RayFlow - Relatório Financeiro Semanal",
+        "message": "=\n<div style=\"background:#f5f3ff;padding:30px;font-family:Arial,sans-serif;color:#333;\">\n\n  <div style=\"max-width:600px;margin:auto;background:white;border-radius:16px;overflow:hidden;\">\n\n    <div style=\"background:#7c3aed;padding:30px;text-align:center;color:white;\">\n      <h1 style=\"margin:0;\">RayFlow</h1>\n      <p>Controle Financeiro Automatizado</p>\n    </div>\n\n    <div style=\"padding:25px;\">\n\n      <h2 style=\"color:#7c3aed;\">Seu resumo semanal</h2>\n\n      <p>Olá! Confira o desempenho das suas finanças.</p>\n\n      <p>\n        <strong>Período:</strong>\n        {{ $json.periodo_inicio.split('-').reverse().join('/') }}\n        até\n        {{ $json.periodo_fim.split('-').reverse().join('/') }}\n      </p>\n\n      <div style=\"background:#ede9fe;padding:20px;border-radius:12px;text-align:center;\">\n        <p>Total de despesas</p>\n        <h1 style=\"color:#7c3aed;\">\n          {{ $json.total_despesas }}\n        </h1>\n      </div>\n\n      <p><strong>Quantidade de despesas:</strong>\n        {{ $json.quantidade_despesas }}\n      </p>\n\n      <p><strong>Média por despesa:</strong>\n        {{ $json.media_despesas }}\n      </p>\n\n      <p><strong>Categoria com maior gasto:</strong>\n        {{ $json.maior_categoria }}\n      </p>\n\n      <hr style=\"border:0;border-top:1px solid #ddd;\">\n\n      <h3 style=\"color:#7c3aed;\">Gastos por categoria</h3>\n\n      {{ Object.entries($json.gastos_por_categoria).map(([nome,valor]) => `<p>${nome}: <strong>${valor}</strong></p>`).join('') || '<p>Nenhuma despesa no período.</p>' }}\n\n      <hr style=\"border:0;border-top:1px solid #ddd;\">\n\n      <h3 style=\"color:#7c3aed;\">Formas de pagamento</h3>\n\n      {{ Object.entries($json.gastos_por_pagamento).map(([nome,valor]) => `<p>${nome}: <strong>${valor}</strong></p>`).join('') || '<p>Nenhum pagamento no período.</p>' }}\n\n    </div>\n\n    <div style=\"background:#ede9fe;padding:20px;text-align:center;font-size:12px;color:#6b7280;\">\n      Relatório gerado automaticamente pelo RayFlow.<br>\n      Desenvolvido por Rayssa Soares.<br>\n      Geração Caldeira 2026 | IA & Dados\n    </div>\n\n  </div>\n</div>\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        544,
+        0
+      ],
+      "id": "6b438d8a-8fec-4429-b54a-6ee347907099",
+      "name": "Send a message"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "America/Sao_Paulo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "tags": []
+}

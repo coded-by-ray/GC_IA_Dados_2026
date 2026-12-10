@@ -1,0 +1,288 @@
+{
+  "name": "RayFlow — Controle Financeiro Automatizado",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "RayFlow - Registro de Despesas",
+        "formDescription": "Registre suas despesas de forma rápida e acompanhe seus gastos automaticamente.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Descrição",
+              "placeholder": "Ex.: Uber para o curso",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Valor",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Data",
+              "fieldType": "date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Forma de pagamento",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Pix"
+                  },
+                  {
+                    "option": "Cartão de crédito"
+                  },
+                  {
+                    "option": "Cartão de débito"
+                  },
+                  {
+                    "option": "Dinheiro"
+                  },
+                  {
+                    "option": "Boleto"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b584641e-058a-4238-a206-5ec57acf50c9",
+      "name": "Registro de Despesas"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst dados = $input.item.json;\n\n// Captura dos dados do formulário\nconst descricao = String(dados[\"Descrição\"] ?? \"\").trim();\nconst valor = Number(dados[\"Valor\"]);\nconst data = dados[\"Data\"];\nconst pagamento = dados[\"Forma de pagamento\"];\n\n// Normalização da descrição\nconst texto = descricao\n  .toLowerCase()\n  .normalize(\"NFD\")\n  .replace(/[\\u0300-\\u036f]/g, \"\");\n\n// Categorização automática\nlet categoria = \"Outros\";\n\nif (/\\b(uber|99|onibus|gasolina|passagem|combustivel)\\b/.test(texto)) {\n  categoria = \"Transporte\";\n} else if (/\\b(mercado|almoco|lanche|restaurante|ifood|comida)\\b/.test(texto)) {\n  categoria = \"Alimentação\";\n} else if (/\\b(farmacia|consulta|remedio|medicamento)\\b/.test(texto)) {\n  categoria = \"Saúde\";\n} else if (/\\b(curso|faculdade|livro|escola)\\b/.test(texto)) {\n  categoria = \"Educação\";\n} else if (/\\b(cinema|show|festival|spotify|netflix)\\b/.test(texto)) {\n  categoria = \"Lazer\";\n} else if (/\\b(roupa|sapato|maquiagem|vestido|tenis)\\b/.test(texto)) {\n  categoria = \"Compras\";\n}\n\n// Validação dos dados\nconst valido =\n  descricao.length > 0 &&\n  Number.isFinite(valor) &&\n  valor > 0 &&\n  Boolean(data) &&\n  Boolean(pagamento);\n\n// Retorno dos dados processados\nreturn {\n  json: {\n    descricao,\n    valor,\n    data,\n    pagamento,\n    categoria,\n    valido\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "fbcd391f-9abf-463b-a496-520b0b25b414",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "521aa942-ef11-45e7-b728-7d4ce978cfc8",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        352,
+        0
+      ],
+      "id": "8df2372f-ad36-4326-8042-4cbbb96f2c13",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "SEU_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Despesas"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "descricao": "={{ $json.descricao }}",
+            "valor": "={{ $json.valor }}",
+            "data": "={{ $json.data }}",
+            "pagamento": "={{ $json.pagamento }}",
+            "categoria": "={{ $json.categoria }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "descricao",
+              "displayName": "descricao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "valor",
+              "displayName": "valor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pagamento",
+              "displayName": "pagamento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "categoria",
+              "displayName": "categoria",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        560,
+        -80
+      ],
+      "id": "7a87d49f-c590-4092-b2b0-0ad2756d641b",
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Despesa não registrada",
+        "completionMessage": "Verifique os dados informados. O valor da despesa deve ser maior que zero e todos os campos obrigatórios devem ser preenchidos.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        560,
+        96
+      ],
+      "id": "03d08004-d18c-4d5a-a2e2-dc387ad6338d",
+      "name": "Form"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Despesa registrada com sucesso!",
+        "completionMessage": "Sua despesa foi categorizada e armazenada automaticamente pelo RayFlow. Continue acompanhando suas finanças!",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        656,
+        -80
+      ],
+      "id": "e5c3123d-94ea-4a5d-9c93-62334e5d0b44",
+      "name": "Form1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Registro de Despesas": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Form1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}
